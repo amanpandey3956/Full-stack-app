@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-app
+  namespace: dev
+  labels:
+    app: backend
+    env: dev
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend-pod
+  template:
+    metadata:
+      labels:
+        app: backend-pod
+    spec:
+      containers:
+        - name: backend-container
+          image: amanpandey3956/backend:latest 
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+              name: metrics
+          env:
+            - name: PORT
+              value: "5000"
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: my-psql-app
+                  key: host
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: my-psql-app
+                  key: port
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: my-psql-app
+                  key: dbname
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: my-psql-app
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: my-psql-app
+                  key: password
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-svc
+  namespace: dev
+  labels:
+    app: backend-app-svc
+    env: dev
+spec:
+  selector:
+    app: backend-pod
+  ports:
+    - name: metrics
+      port: 5000
+      targetPort: 5000
+  type: NodePort
+
