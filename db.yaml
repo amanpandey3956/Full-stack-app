@@ -1,0 +1,27 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: my-psql
+  namespace: dev
+spec:
+  instances: 3
+  storage:
+    size: 1Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cnpg-metrics-svc
+  namespace: dev
+  labels:
+    app: cnpg
+spec:
+  selector:
+    cnpg.io/cluster: my-psql  
+  ports:
+    - name: metrics
+      port: 9187
+      targetPort: 9187
+
+

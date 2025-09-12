@@ -76,10 +76,20 @@ app.put('/api/tasks/:id', async (req, res) => {
     const { id } = req.params;
     const { title, description, status } = req.body;
     
+    // const result = await pool.query(
+    //   'UPDATE tasks SET title = $1, description = $2, status = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4 RETURNING *',
+    //   [title, description, status, id]
+    // );
     const result = await pool.query(
-      'UPDATE tasks SET title = $1, description = $2, status = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4 RETURNING *',
-      [title, description, status, id]
-    );
+  `UPDATE tasks
+   SET title = COALESCE($1, title),
+       description = COALESCE($2, description),
+       status = COALESCE($3, status),
+       updated_at = CURRENT_TIMESTAMP
+   WHERE id = $4
+   RETURNING *`,
+  [title, description, status, id]
+);
     
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Task not found' });
