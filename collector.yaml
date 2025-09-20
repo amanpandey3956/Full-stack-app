@@ -1,0 +1,67 @@
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: otel-collector
+  namespace: dev
+spec:
+  mode: deployment
+  # 🔑 KEY FIX: Use contrib image that has prometheus, loki exporters
+  image: otel/opentelemetry-collector-contrib:0.110.0
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+
+    processors:
+      batch: {}
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 400
+      resource:
+        attributes:
+          - key: service.namespace
+            from_attribute: k8s.namespace.name
+            action: upsert
+
+    exporters:
+      # Metrics → Prometheus (your existing Prometheus will scrape this)
+      prometheus:
+        endpoint: "0.0.0.0:9464"
+        
+      # Logs → Loki (using the correct gateway endpoint)
+      loki:
+        endpoint: http://loki-gateway.dev.svc.cluster.local/loki/api/v1/push
+        
+      # Traces → Tempo  
+      otlp/tempo:
+        endpoint: http://tempo.dev.svc.cluster.local:4317
+        tls:
+          insecure: true
+          
+      # Debug output
+      logging:
+        verbosity: detailed
+
+    service:
+      pipelines:
+        # Metrics Pipeline → Prometheus → Thanos → Grafana
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter, batch, resource]
+          exporters: [prometheus, logging]
+          
+        # Logs Pipeline → Loki → Grafana  
+        logs:
+          receivers: [otlp]
+          processors: [batch, resource]
+          exporters: [loki, logging]
+          
+        # Traces Pipeline → Tempo → Grafana
+        traces:
+          receivers: [otlp]
+          processors: [batch, resource]
+          exporters: [otlp/tempo, logging]
