@@ -5,7 +5,6 @@ metadata:
   namespace: dev
 spec:
   mode: deployment
-  # 🔑 KEY FIX: Use contrib image that has prometheus, loki exporters
   image: otel/opentelemetry-collector-contrib:0.110.0
   config:
     receivers:
@@ -15,6 +14,20 @@ spec:
             endpoint: 0.0.0.0:4317
           http:
             endpoint: 0.0.0.0:4318
+
+      filelog:
+        include: ["/var/log/app/*.log"]
+        start_at: beginning
+        operators:
+          - type: json_parser
+            parse_from: body
+            on_error: drop
+          - type: move
+            from: attributes.stream
+            to: attributes.severity
+          - type: move
+            from: attributes.k8s.pod.name
+            to: resource.attributes.k8s.pod.name
 
     processors:
       batch: {}
@@ -28,40 +41,29 @@ spec:
             action: upsert
 
     exporters:
-      # Metrics → Prometheus (your existing Prometheus will scrape this)
       prometheus:
         endpoint: "0.0.0.0:9464"
-        
-      # Logs → Loki (using the correct gateway endpoint)
       loki:
-        endpoint: http://loki-gateway.dev.svc.cluster.local/loki/api/v1/push
-        
-      # Traces → Tempo  
+        endpoint: http://loki-gateway.dev.svc.cluster.local:80/loki/api/v1/push
       otlp/tempo:
         endpoint: http://tempo.dev.svc.cluster.local:4317
         tls:
           insecure: true
-          
-      # Debug output
       logging:
         verbosity: detailed
 
     service:
       pipelines:
-        # Metrics Pipeline → Prometheus → Thanos → Grafana
         metrics:
           receivers: [otlp]
           processors: [memory_limiter, batch, resource]
           exporters: [prometheus, logging]
-          
-        # Logs Pipeline → Loki → Grafana  
         logs:
-          receivers: [otlp]
+          receivers: [otlp, filelog]
           processors: [batch, resource]
           exporters: [loki, logging]
-          
-        # Traces Pipeline → Tempo → Grafana
         traces:
           receivers: [otlp]
           processors: [batch, resource]
           exporters: [otlp/tempo, logging]
+
