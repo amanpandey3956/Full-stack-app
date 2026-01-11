@@ -12,10 +12,10 @@ app.use(express.json());
 
 // Database connection
 const pool = new Pool({
-  user: process.env.DB_USER || 'postgres',
+  user: process.env.DB_USER || '',
   host: process.env.DB_HOST || 'localhost',
-  database: process.env.DB_NAME || 'task_manager',
-  password: process.env.DB_PASSWORD || 'AM121323@#$',
+  database: process.env.DB_NAME || '',
+  password: process.env.DB_PASSWORD || '',
   port: process.env.DB_PORT || 5432,
 });
 
